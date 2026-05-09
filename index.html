@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>토양은 어떻게 만들어질까?</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&family=Noto+Serif+KR:wght@400;700&display=swap');
+
+  :root {
+    --rock: #8a8a8a;
+    --soil-top: #5a3e1b;
+    --soil-mid: #7a5c2e;
+    --soil-clay: #b87333;
+    --bedrock: #6b6b6b;
+    --green: #3a7d44;
+    --sky: #c8e6f5;
+    --rain: #6baed6;
+    --bg: #f5efe6;
+    --card: #fffdf8;
+    --text: #2c1a0e;
+    --accent: #4a7c59;
+    --gold: #c8902a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nanum Gothic', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: linear-gradient(135deg, #2c4a1e 0%, #3a6b2a 50%, #4a7c59 100%);
+    color: #fff;
+    text-align: center;
+    padding: 18px 20px 14px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.25);
+    position: relative;
+  }
+  header h1 {
+    font-family: 'Noto Serif KR', serif;
+    font-size: clamp(1.1rem, 4vw, 1.6rem);
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  header p { font-size: 0.78rem; opacity: 0.85; margin-top: 3px; }
+
+  /* ── PROGRESS BAR ── */
+  .progress-bar {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 20px;
+    background: #fff8ee;
+    border-bottom: 2px solid #e8d8c0;
+    flex-wrap: wrap;
+  }
+  .step-dot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #bbb;
+    transition: color 0.4s;
+  }
+  .step-dot .dot {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: #ddd;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem;
+    transition: all 0.4s;
+    border: 2px solid #ccc;
+  }
+  .step-dot.active .dot { background: var(--gold); border-color: var(--gold); color: #fff; }
+  .step-dot.done .dot { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .step-dot.active { color: var(--gold); }
+  .step-dot.done { color: var(--accent); }
+  .step-connector { width: 20px; height: 2px; background: #ddd; align-self: center; }
+  .step-connector.done { background: var(--accent); }
+
+  /* ── MAIN LAYOUT ── */
+  .app-container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+
+  /* ── STAGE PANELS ── */
+  .stage {
+    display: none;
+    animation: fadeIn 0.5s ease;
+  }
+  .stage.active { display: block; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+
+  .stage-title {
+    font-family: 'Noto Serif KR', serif;
+    font-size: clamp(1rem, 3.5vw, 1.3rem);
+    font-weight: 700;
+    color: var(--soil-top);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .stage-badge {
+    background: var(--gold);
+    color: #fff;
+    font-size: 0.65rem;
+    padding: 3px 8px;
+    border-radius: 12px;
+    font-family: 'Nanum Gothic', sans-serif;
+    font-weight: 800;
+  }
+  .stage-desc {
+    font-size: 0.82rem;
+    color: #666;
+    margin-bottom: 14px;
+    line-height: 1.6;
+    background: #fff8ee;
+    padding: 10px 14px;
+    border-left: 3px solid var(--gold);
+    border-radius: 0 8px 8px 0;
+  }
+
+  /* ── CANVAS AREA ── */
+  .canvas-wrap {
+    background: linear-gradient(180deg, #d4ecf7 0%, #b8d9f0 100%);
+    border-radius: 16px;
+    overflow: hidden;
+    position: relative;
+    border: 2px solid #b0cfe0;
+    margin-bottom: 14px;
+    cursor: default;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: none;
+  }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Nanum Gothic', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #2d6040; }
+  .btn-gold { background: var(--gold); color: #fff; }
+  .btn-gold:hover { background: #a87520; }
+  .btn-blue { background: #2980b9; color: #fff; }
+  .btn-blue:hover { background: #1f638a; }
+  .btn-secondary { background: #e0d4c0; color: var(--text); }
+  .btn-secondary:hover { background: #c8b89a; }
+
+  /* slider */
+  .slider-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 200px; }
+  .slider-wrap label { font-size: 0.78rem; font-weight: 700; white-space: nowrap; color: var(--soil-top); }
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(to right, var(--gold) 0%, #ddd 0%);
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--gold);
+    cursor: pointer;
+    border: 3px solid #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+  }
+  .year-display {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--gold);
+    min-width: 70px;
+    text-align: right;
+  }
+
+  /* mission bar */
+  .mission-bar {
+    background: linear-gradient(135deg, #fff8ee, #fef3e0);
+    border: 1.5px solid var(--gold);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.8rem;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mission-bar .icon { font-size: 1.2rem; }
+  .mission-bar strong { color: var(--gold); }
+
+  /* click counter */
+  .click-counter {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .click-pip {
+    width: 16px; height: 16px;
+    border-radius: 3px;
+    background: #ddd;
+    transition: background 0.3s;
+  }
+  .click-pip.filled { background: var(--rock); }
+  .click-pip.done { background: var(--accent); }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--card);
+    border-radius: 20px;
+    max-width: 480px;
+    width: 100%;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.3);
+    overflow: hidden;
+    animation: popIn 0.35s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes popIn { from { transform: scale(0.75); opacity:0; } to { transform: scale(1); opacity:1; } }
+  .modal-header {
+    padding: 18px 20px 14px;
+    background: linear-gradient(135deg, var(--accent), #2d6040);
+    color: #fff;
+  }
+  .modal-header h2 { font-family: 'Noto Serif KR', serif; font-size: 1.05rem; }
+  .modal-header p { font-size: 0.75rem; opacity: 0.85; margin-top: 4px; }
+  .modal-body { padding: 18px 20px; }
+  .explain-box {
+    background: #f5f0e8;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.82rem;
+    line-height: 1.75;
+    margin-bottom: 14px;
+    border-left: 4px solid var(--gold);
+  }
+
+  /* Quiz */
+  .quiz-title { font-weight: 800; font-size: 0.88rem; margin-bottom: 10px; color: var(--soil-top); }
+  .quiz-options { display: flex; flex-direction: column; gap: 7px; }
+  .quiz-opt {
+    padding: 10px 14px;
+    border: 2px solid #e0d4c0;
+    border-radius: 9px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    transition: all 0.2s;
+    background: #fff;
+  }
+  .quiz-opt:hover { border-color: var(--accent); background: #f0f7f2; }
+  .quiz-opt.correct { border-color: var(--accent); background: #e8f5ec; color: #1a5c2a; font-weight: 700; }
+  .quiz-opt.wrong { border-color: #e74c3c; background: #fdecea; color: #922; }
+  .quiz-feedback { margin-top: 10px; font-size: 0.8rem; font-weight: 700; padding: 8px 12px; border-radius: 8px; display: none; }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.ok { background: #e8f5ec; color: #1a5c2a; }
+  .quiz-feedback.bad { background: #fdecea; color: #922; }
+  .modal-footer { padding: 0 20px 18px; display: flex; justify-content: flex-end; }
+
+  /* layer labels */
+  .layer-labels {
+    position: absolute;
+    right: 8px;
+    bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .layer-label {
+    background: rgba(255,255,255,0.92);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--text);
+    border-left: 3px solid var(--gold);
+    opacity: 0;
+    transform: translateX(20px);
+    transition: all 0.6s;
+    white-space: nowrap;
+  }
+  .layer-label.show { opacity: 1; transform: translateX(0); }
+
+  /* responsive */
+  @media (max-width: 480px) {
+    .controls { gap: 7px; }
+    .btn { padding: 9px 14px; font-size: 0.78rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌍 토양은 어떻게 만들어질까?</h1>
+  <p>중학교 2학년 과학 · 인터랙티브 학습</p>
+</header>
+
+<div class="progress-bar">
+  <div class="step-dot active" id="sd0"><div class="dot">1</div>풍화</div>
+  <div class="step-connector" id="sc0"></div>
+  <div class="step-dot" id="sd1"><div class="dot">2</div>시간의 흐름</div>
+  <div class="step-connector" id="sc1"></div>
+  <div class="step-dot" id="sd2"><div class="dot">3</div>물질 이동</div>
+  <div class="step-connector" id="sc2"></div>
+  <div class="step-dot" id="sd3"><div class="dot">4</div>토양 완성</div>
+</div>
+
+<div class="app-container">
+
+  <!-- ════════════════ STAGE 0: 풍화 ════════════════ -->
+  <div class="stage active" id="stage0">
+    <div class="stage-title">
+      <span>⛏️ 1단계: 풍화 작용</span>
+      <span class="stage-badge">MISSION</span>
+    </div>
+    <div class="stage-desc">
+      암석을 <strong>클릭</strong>해 부수세요! 오랜 시간 동안 바람·물·온도 변화로 암석이 잘게 부서지는 현상을 <strong>풍화</strong>라고 합니다.
+    </div>
+
+    <div class="mission-bar">
+      <span class="icon">🎯</span>
+      <span><strong>미션:</strong> 암석을 <strong>15번</strong> 클릭하여 잘게 부수세요!</span>
+    </div>
+    <div class="click-counter" id="clickCounter"></div>
+
+    <div class="canvas-wrap">
+      <canvas id="c0" width="800" height="380"></canvas>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-secondary" onclick="resetStage0()">🔄 다시 시작</button>
+    </div>
+  </div>
+
+  <!-- ════════════════ STAGE 1: 시간의 흐름 ════════════════ -->
+  <div class="stage" id="stage1">
+    <div class="stage-title">
+      <span>⏳ 2단계: 시간의 흐름</span>
+      <span class="stage-badge">MISSION</span>
+    </div>
+    <div class="stage-desc">
+      슬라이더를 천천히 오른쪽으로 밀어 <strong>수만 년</strong>을 흘려보내세요. 암석 조각이 점점 더 미세한 토양 입자로 변합니다.
+    </div>
+
+    <div class="mission-bar">
+      <span class="icon">🎯</span>
+      <span><strong>미션:</strong> 슬라이더를 끝까지(50,000년) 이동하세요!</span>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="c1" width="800" height="380"></canvas>
+    </div>
+
+    <div class="controls">
+      <div class="slider-wrap">
+        <label>⏱ 경과 시간</label>
+        <input type="range" id="timeSlider" min="0" max="100" value="0"
+               oninput="updateTime(this.value)">
+        <div class="year-display" id="yearDisplay">0 년</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════ STAGE 2: 물질 이동 ════════════════ -->
+  <div class="stage" id="stage2">
+    <div class="stage-title">
+      <span>🌧️ 3단계: 물질 이동 (침적)</span>
+      <span class="stage-badge">MISSION</span>
+    </div>
+    <div class="stage-desc">
+      비가 내리면 물이 스며들면서 <strong>물에 녹은 물질과 진흙</strong>이 아래로 이동하여 층이 형성됩니다.
+    </div>
+
+    <div class="mission-bar">
+      <span class="icon">🎯</span>
+      <span><strong>미션:</strong> '비 내리기' 버튼을 <strong>3번</strong> 눌러 층을 완성하세요!</span>
+    </div>
+
+    <div class="canvas-wrap" style="position:relative;">
+      <canvas id="c2" width="800" height="420"></canvas>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-blue" id="rainBtn" onclick="startRain()">🌧️ 비 내리기</button>
+      <span id="rainCount" style="font-size:0.8rem; color:#666; font-weight:700;"></span>
+    </div>
+  </div>
+
+  <!-- ════════════════ STAGE 3: 토양 완성 ════════════════ -->
+  <div class="stage" id="stage3">
+    <div class="stage-title">
+      <span>🌱 4단계: 토양 완성!</span>
+      <span class="stage-badge">FINAL</span>
+    </div>
+    <div class="stage-desc">
+      토양이 완성되었습니다! 아래 버튼을 눌러 식물과 생물이 살아가는 완성된 토양 단면을 확인하세요.
+    </div>
+
+    <div class="canvas-wrap" style="position:relative;">
+      <canvas id="c3" width="800" height="460"></canvas>
+      <div class="layer-labels" id="layerLabels">
+        <div class="layer-label" id="ll0">생물이 살기에 적합한 층</div>
+        <div class="layer-label" id="ll1">물에 녹은 물질과 진흙층</div>
+        <div class="layer-label" id="ll2">암석 조각과 모래 층</div>
+        <div class="layer-label" id="ll3">암석 (모암)</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="growBtn" onclick="startGrow()">🌱 식물 자라기</button>
+      <button class="btn btn-secondary" onclick="showFinalQuiz()">📝 최종 퀴즈</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ════════════════ MODAL ════════════════ -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header" id="modalHeader">
+      <h2 id="modalTitle">단계 완료!</h2>
+      <p id="modalSubtitle">교과서 설명</p>
+    </div>
+    <div class="modal-body">
+      <div class="explain-box" id="explainBox"></div>
+      <div class="quiz-title" id="quizTitle"></div>
+      <div class="quiz-options" id="quizOptions"></div>
+      <div class="quiz-feedback" id="quizFeedback"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" id="modalNextBtn" onclick="closeModal()" disabled>다음 단계 →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   GLOBAL STATE
+═══════════════════════════════════════════ */
+let currentStage = 0;
+let quizAnswered = false;
+let nextStageCallback = null;
+let rainDoneCount = 0;
+let growDone = false;
+
+/* ═══════════════════════════════════════════
+   STAGE 0 — 풍화 (WEATHERING)
+═══════════════════════════════════════════ */
+const TOTAL_CLICKS = 15;
+let clicksDone = 0;
+let rocks0 = [];
+let particles0 = [];
+let s0anim;
+
+function initStage0() {
+  const canvas = document.getElementById('c0');
+  const ctx = canvas.getContext('2d');
+  clicksDone = 0;
+
+  // Build pips
+  const cc = document.getElementById('clickCounter');
+  cc.innerHTML = '';
+  for (let i = 0; i < TOTAL_CLICKS; i++) {
+    const d = document.createElement('div');
+    d.className = 'click-pip';
+    d.id = `pip${i}`;
+    cc.appendChild(d);
+  }
+
+  // Main rocks
+  rocks0 = [
+    { x: 400, y: 230, r: 90, cracks: 0 },
+  ];
+  particles0 = [];
+
+  canvas.addEventListener('click', onClickRock0);
+  canvas.addEventListener('touchstart', onTouchRock0, { passive: true });
+
+  if (s0anim) cancelAnimationFrame(s0anim);
+  drawStage0(ctx, canvas);
+}
+
+function onTouchRock0(e) {
+  const canvas = document.getElementById('c0');
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  for (const t of e.touches) {
+    const mx = (t.clientX - rect.left) * scaleX;
+    const my = (t.clientY - rect.top) * scaleY;
+    handleRockClick0(mx, my);
+  }
+}
+
+function onClickRock0(e) {
+  const canvas = document.getElementById('c0');
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  handleRockClick0((e.clientX - rect.left) * scaleX, (e.clientY - rect.top) * scaleY);
+}
+
+function handleRockClick0(mx, my) {
+  if (clicksDone >= TOTAL_CLICKS) return;
+
+  const canvas = document.getElementById('c0');
+  const ctx = canvas.getContext('2d');
+
+  let hit = false;
+  for (const rk of rocks0) {
+    const dist = Math.hypot(mx - rk.x, my - rk.y);
+    if (dist < rk.r + 30) {
+      hit = true;
+      rk.cracks = Math.min(rk.cracks + 1, TOTAL_CLICKS);
+
+      // Spawn particles
+      const count = 3 + Math.floor(clicksDone / 3);
+      for (let i = 0; i < count; i++) {
+        particles0.push({
+          x: rk.x + (Math.random() - 0.5) * rk.r,
+          y: rk.y + (Math.random() - 0.5) * rk.r,
+          vx: (Math.random() - 0.5) * 6,
+          vy: -Math.random() * 5 - 2,
+          size: Math.random() * 10 + 3,
+          life: 1,
+          color: `hsl(${200 + Math.random()*30}, 10%, ${50 + Math.random()*20}%)`
+        });
+      }
+      break;
+    }
+  }
+
+  if (!hit) return;
+
+  clicksDone++;
+  document.getElementById(`pip${clicksDone - 1}`).className = 'click-pip filled';
+
+  // 📳 진동 피드백 (Vibration API) — 클릭 횟수에 따라 강도 증가
+  if (navigator.vibrate) {
+    if (clicksDone >= TOTAL_CLICKS) {
+      // 완료: 강하게 3연타 (암석 완전 분쇄!)
+      navigator.vibrate([60, 40, 60, 40, 120]);
+    } else if (clicksDone === 5 || clicksDone === 10) {
+      // 분열 순간: 중간 강도 더블 진동
+      navigator.vibrate([40, 30, 80]);
+    } else {
+      // 일반 클릭: 점점 길어지는 단타 (15ms → 55ms)
+      const intensity = 15 + Math.floor((clicksDone / TOTAL_CLICKS) * 40);
+      navigator.vibrate(intensity);
+    }
+  }
+
+  // Shrink rock proportionally
+  if (rocks0[0].r > 20) {
+    rocks0[0].r = 90 - (clicksDone / TOTAL_CLICKS) * 65;
+  }
+
+  // Split into more rocks every 5 clicks
+  if (clicksDone === 5) splitRock(3);
+  if (clicksDone === 10) splitRock(5);
+
+  if (clicksDone >= TOTAL_CLICKS) {
+    for (let i = 0; i < TOTAL_CLICKS; i++) {
+      document.getElementById(`pip${i}`).className = 'click-pip done';
+    }
+    canvas.removeEventListener('click', onClickRock0);
+    canvas.removeEventListener('touchstart', onTouchRock0);
+    setTimeout(() => showModal(0), 800);
+  }
+
+  cancelAnimationFrame(s0anim);
+  animateStage0(ctx, canvas);
+}
+
+function splitRock(count) {
+  const base = rocks0[0];
+  for (let i = 0; i < count; i++) {
+    rocks0.push({
+      x: base.x + (Math.random() - 0.5) * 160,
+      y: base.y + (Math.random() - 0.5) * 80,
+      r: 15 + Math.random() * 25,
+      cracks: 0
+    });
+  }
+}
+
+function animateStage0(ctx, canvas) {
+  drawStage0(ctx, canvas);
+  // Update particles
+  particles0 = particles0.filter(p => p.life > 0);
+  particles0.forEach(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.3;
+    p.life -= 0.04;
+  });
+  if (particles0.length > 0) {
+    s0anim = requestAnimationFrame(() => animateStage0(ctx, canvas));
+  }
+}
+
+function drawStage0(ctx, canvas) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Sky
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  skyGrad.addColorStop(0, '#c8e6f5');
+  skyGrad.addColorStop(1, '#e8f4d8');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Ground
+  ctx.fillStyle = '#c4a87a';
+  ctx.fillRect(0, 300, canvas.width, 80);
+  ctx.fillStyle = '#a08050';
+  ctx.fillRect(0, 320, canvas.width, 60);
+
+  // Progress label
+  const prog = clicksDone / TOTAL_CLICKS;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.font = 'bold 14px Nanum Gothic';
+  ctx.fillText(`풍화 진행: ${Math.round(prog * 100)}%`, 20, 30);
+
+  // Draw rocks
+  for (const rk of rocks0) {
+    drawRock(ctx, rk.x, rk.y, rk.r, rk.cracks);
+  }
+
+  // Particles
+  for (const p of particles0) {
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Hint text
+  if (clicksDone === 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(Date.now() / 500);
+    ctx.fillStyle = '#555';
+    ctx.font = '14px Nanum Gothic';
+    ctx.textAlign = 'center';
+    ctx.fillText('👆 암석을 클릭하세요!', 400, 160);
+    ctx.textAlign = 'left';
+    ctx.restore();
+    s0anim = requestAnimationFrame(() => drawStage0(ctx, canvas));
+  }
+}
+
+function drawRock(ctx, x, y, r, cracks) {
+  ctx.save();
+  // Shadow
+  ctx.shadowBlur = 12;
+  ctx.shadowColor = 'rgba(0,0,0,0.3)';
+  ctx.shadowOffsetY = 4;
+
+  // Rock body
+  const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+  grad.addColorStop(0, '#b0b0b0');
+  grad.addColorStop(1, '#606060');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  // Irregular rock shape
+  ctx.moveTo(x + r * 0.8, y);
+  ctx.bezierCurveTo(x + r * 0.8, y - r * 0.7, x + r * 0.3, y - r, x, y - r * 0.9);
+  ctx.bezierCurveTo(x - r * 0.5, y - r, x - r * 0.85, y - r * 0.5, x - r * 0.85, y);
+  ctx.bezierCurveTo(x - r * 0.85, y + r * 0.6, x - r * 0.3, y + r * 0.8, x, y + r * 0.8);
+  ctx.bezierCurveTo(x + r * 0.4, y + r * 0.85, x + r * 0.8, y + r * 0.5, x + r * 0.8, y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crack lines
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  ctx.lineWidth = 1.5;
+  const seed = 42;
+  for (let c = 0; c < Math.min(cracks, 8); c++) {
+    const angle = (c / 8) * Math.PI * 2 + 0.3;
+    const len = r * (0.4 + 0.3 * ((c * 37 + seed) % 10) / 10);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len * 0.7);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function resetStage0() {
+  clicksDone = 0;
+  rocks0 = [];
+  particles0 = [];
+  initStage0();
+}
+
+/* ═══════════════════════════════════════════
+   STAGE 1 — 시간의 흐름 (TIME PASSAGE)
+═══════════════════════════════════════════ */
+let timeVal = 0;
+let s1particles = [];
+
+function initStage1() {
+  const canvas = document.getElementById('c1');
+  const slider = document.getElementById('timeSlider');
+  slider.value = 0;
+  timeVal = 0;
+  document.getElementById('yearDisplay').textContent = '0 년';
+  updateSliderBg(slider, 0);
+  generateS1Particles(0);
+  drawStage1(canvas.getContext('2d'), canvas, 0);
+}
+
+function generateS1Particles(t) {
+  s1particles = [];
+  const count = 40 + Math.floor(t * 1.2);
+  for (let i = 0; i < count; i++) {
+    const age = t / 100;
+    const baseSize = 18 - age * 14; // 18 → 4
+    s1particles.push({
+      x: 150 + Math.random() * 500,
+      y: 200 + Math.random() * 120,
+      size: Math.max(2, baseSize * (0.5 + Math.random() * 0.8)),
+      color: `hsl(${15 + Math.random() * 20}, ${20 + Math.random() * 20}%, ${50 + Math.random() * 20}%)`
+    });
+  }
+}
+
+function updateTime(val) {
+  timeVal = parseInt(val);
+  const years = Math.round(timeVal * 500);
+  const display = years >= 1000 ? `${(years / 1000).toFixed(1)}만 년` : `${years} 년`;
+  document.getElementById('yearDisplay').textContent = display;
+  updateSliderBg(document.getElementById('timeSlider'), timeVal);
+  generateS1Particles(timeVal);
+  const canvas = document.getElementById('c1');
+  drawStage1(canvas.getContext('2d'), canvas, timeVal);
+
+  if (timeVal >= 100) {
+    setTimeout(() => showModal(1), 400);
+  }
+}
+
+function updateSliderBg(slider, val) {
+  slider.style.background = `linear-gradient(to right, #c8902a ${val}%, #ddd ${val}%)`;
+}
+
+function drawStage1(ctx, canvas, t) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const age = t / 100;
+
+  // Sky
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  const skyR = Math.round(200 + age * 30);
+  const skyG = Math.round(230 - age * 20);
+  skyGrad.addColorStop(0, `rgb(${skyR}, ${skyG}, 245)`);
+  skyGrad.addColorStop(1, '#e8f4d8');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Ground layers
+  ctx.fillStyle = `hsl(35, ${30 + age * 20}%, ${60 - age * 15}%)`;
+  ctx.fillRect(0, 310, canvas.width, 70);
+  ctx.fillStyle = '#806040';
+  ctx.fillRect(0, 330, canvas.width, 50);
+
+  // Time label
+  const years = Math.round(t * 500);
+  const display = years >= 1000 ? `약 ${(years / 1000).toFixed(1)}만 년 경과` : `${years} 년 경과`;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.font = 'bold 14px Nanum Gothic';
+  ctx.fillText(display, 20, 30);
+
+  // Particles (soil grains)
+  for (const p of s1particles) {
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    if (age < 0.5) {
+      // Still rocky — irregular shapes
+      ctx.rect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size * 0.7);
+    } else {
+      ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  }
+
+  // Stage label
+  if (age < 0.05) {
+    ctx.fillStyle = 'rgba(80,60,40,0.7)';
+    ctx.font = '13px Nanum Gothic';
+    ctx.textAlign = 'center';
+    ctx.fillText('← 슬라이더를 오른쪽으로 밀어보세요 →', 400, 170);
+    ctx.textAlign = 'left';
+  } else if (age >= 0.5) {
+    ctx.fillStyle = 'rgba(60,100,60,0.8)';
+    ctx.font = 'bold 13px Nanum Gothic';
+    ctx.textAlign = 'center';
+    ctx.fillText('✅ 암석이 미세한 토양 입자로 변했습니다!', 400, 170);
+    ctx.textAlign = 'left';
+  }
+}
+
+/* ═══════════════════════════════════════════
+   STAGE 2 — 물질 이동 (LEACHING / RAIN)
+═══════════════════════════════════════════ */
+let rainDrops = [];
+let rainAnimId;
+let layers2 = [0, 0, 0]; // progress for 3 layers (0–1)
+let isRaining = false;
+const RAIN_SESSIONS = 3;
+
+function initStage2() {
+  rainDoneCount = 0;
+  layers2 = [0, 0, 0];
+  isRaining = false;
+  const btn = document.getElementById('rainBtn');
+  btn.disabled = false;
+  btn.textContent = '🌧️ 비 내리기';
+  document.getElementById('rainCount').textContent = `(0 / ${RAIN_SESSIONS} 완료)`;
+  rainDrops = [];
+  drawStage2();
+}
+
+function startRain() {
+  if (isRaining || rainDoneCount >= RAIN_SESSIONS) return;
+  isRaining = true;
+  const btn = document.getElementById('rainBtn');
+  btn.disabled = true;
+  btn.textContent = '🌧️ 비 내리는 중...';
+
+  // Spawn rain drops
+  for (let i = 0; i < 60; i++) {
+    rainDrops.push({
+      x: Math.random() * 800,
+      y: -Math.random() * 300,
+      speed: 4 + Math.random() * 4,
+      len: 8 + Math.random() * 12,
+      opacity: 0.4 + Math.random() * 0.4
+    });
+  }
+
+  let elapsed = 0;
+  function rainTick() {
+    elapsed++;
+    rainDrops.forEach(d => { d.y += d.speed; if (d.y > 200) d.y = -20; });
+
+    // Grow layers gradually
+    if (elapsed > 30 && layers2[0] < 1) layers2[0] = Math.min(1, layers2[0] + 0.015);
+    if (elapsed > 60 && layers2[1] < 1) layers2[1] = Math.min(1, layers2[1] + 0.012);
+    if (elapsed > 90 && layers2[2] < 1) layers2[2] = Math.min(1, layers2[2] + 0.01);
+
+    drawStage2();
+
+    if (elapsed < 150) {
+      rainAnimId = requestAnimationFrame(rainTick);
+    } else {
+      rainDrops = [];
+      isRaining = false;
+      rainDoneCount++;
+      document.getElementById('rainCount').textContent = `(${rainDoneCount} / ${RAIN_SESSIONS} 완료)`;
+      drawStage2();
+      if (rainDoneCount < RAIN_SESSIONS) {
+        btn.disabled = false;
+        btn.textContent = '🌧️ 비 내리기';
+      } else {
+        btn.textContent = '✅ 완료!';
+        setTimeout(() => showModal(2), 600);
+      }
+    }
+  }
+  rainAnimId = requestAnimationFrame(rainTick);
+}
+
+function drawStage2() {
+  const canvas = document.getElementById('c2');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const W = canvas.width, H = canvas.height;
+
+  // Sky with rain ambiance
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+  skyGrad.addColorStop(0, isRaining ? '#7a9ab0' : '#c8e6f5');
+  skyGrad.addColorStop(1, '#b8d4a8');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Clouds when raining
+  if (isRaining) {
+    drawCloud(ctx, 150, 50, 100);
+    drawCloud(ctx, 400, 40, 130);
+    drawCloud(ctx, 650, 55, 90);
+  }
+
+  // Rain drops
+  ctx.strokeStyle = '#6baed6';
+  ctx.lineWidth = 1.5;
+  for (const d of rainDrops) {
+    ctx.globalAlpha = d.opacity;
+    ctx.beginPath();
+    ctx.moveTo(d.x, d.y);
+    ctx.lineTo(d.x - 1, d.y + d.len);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Soil cross-section
+  const baseY = 200;
+  const layerH = 45;
+
+  // Layer 0: top soil (grows)
+  const l0h = layers2[0] * layerH;
+  if (l0h > 0) {
+    ctx.fillStyle = `rgba(80, 50, 20, ${0.5 + layers2[0] * 0.5})`;
+    ctx.fillRect(0, baseY, W, l0h);
+  }
+  // Layer 1: clay / eluviated
+  const l1h = layers2[1] * layerH;
+  if (l1h > 0) {
+    ctx.fillStyle = `rgba(120, 80, 40, ${0.5 + layers2[1] * 0.5})`;
+    ctx.fillRect(0, baseY + layerH, W, l1h);
+  }
+  // Layer 2: subsoil
+  const l2h = layers2[2] * layerH;
+  if (l2h > 0) {
+    ctx.fillStyle = `rgba(160, 110, 60, ${0.5 + layers2[2] * 0.5})`;
+    ctx.fillRect(0, baseY + layerH * 2, W, l2h);
+  }
+  // Bedrock always
+  ctx.fillStyle = '#888';
+  ctx.fillRect(0, baseY + layerH * 3, W, H - baseY - layerH * 3);
+
+  // Layer dividers + labels
+  ctx.fillStyle = '#fff';
+  const labels = ['표토층 형성 중...', '물질 이동층 형성 중...', '암석 조각층'];
+  for (let i = 0; i < 3; i++) {
+    if (layers2[i] > 0.3) {
+      ctx.font = 'bold 12px Nanum Gothic';
+      ctx.fillText(labels[i], 20, baseY + layerH * i + layerH * 0.6);
+    }
+  }
+
+  // Water seeping particles
+  if (isRaining) {
+    for (let i = 0; i < 8; i++) {
+      const wx = 100 + i * 80;
+      const wy = baseY + Math.sin(Date.now() / 300 + i) * 30 + 30;
+      ctx.fillStyle = 'rgba(107, 174, 214, 0.5)';
+      ctx.beginPath();
+      ctx.arc(wx, wy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.font = '13px Nanum Gothic';
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fillText(`비 내리기 ${rainDoneCount}/${RAIN_SESSIONS} 완료`, 20, 30);
+}
+
+function drawCloud(ctx, x, y, w) {
+  ctx.fillStyle = 'rgba(150,170,185,0.8)';
+  ctx.beginPath();
+  ctx.arc(x, y, w * 0.3, 0, Math.PI * 2);
+  ctx.arc(x + w * 0.25, y - w * 0.1, w * 0.25, 0, Math.PI * 2);
+  ctx.arc(x + w * 0.5, y, w * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/* ═══════════════════════════════════════════
+   STAGE 3 — 완성 (FINAL)
+═══════════════════════════════════════════ */
+let growProgress = 0;
+let wormPos = { x: 120, y: 330 };
+let wormAnim;
+
+function initStage3() {
+  growProgress = 0;
+  growDone = false;
+  wormPos = { x: -50, y: 360 };
+  cancelAnimationFrame(wormAnim);
+
+  // Hide labels
+  ['ll0','ll1','ll2','ll3'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('show');
+  });
+
+  const btn = document.getElementById('growBtn');
+  btn.disabled = false;
+  btn.textContent = '🌱 식물 자라기';
+
+  drawFinal(0, 0);
+}
+
+function startGrow() {
+  const btn = document.getElementById('growBtn');
+  btn.disabled = true;
+
+  let frame = 0;
+  function tick() {
+    frame++;
+    growProgress = Math.min(1, frame / 120);
+    const wormT = Math.max(0, (frame - 60) / 80);
+    wormPos.x = -50 + wormT * 250;
+
+    drawFinal(growProgress, wormT);
+
+    if (frame < 180) {
+      wormAnim = requestAnimationFrame(tick);
+    } else {
+      growDone = true;
+      btn.textContent = '✅ 완성!';
+      // Show layer labels
+      setTimeout(() => {
+        ['ll0','ll1','ll2','ll3'].forEach((id, i) => {
+          setTimeout(() => {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('show');
+          }, i * 300);
+        });
+      }, 200);
+      setTimeout(() => showModal(3), 1500);
+    }
+  }
+  wormAnim = requestAnimationFrame(tick);
+}
+
+function drawFinal(gp, wormT) {
+  const canvas = document.getElementById('c3');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const W = canvas.width, H = canvas.height;
+
+  // Sky
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, 230);
+  skyGrad.addColorStop(0, '#b8ddf5');
+  skyGrad.addColorStop(1, '#d4eebc');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // 4 layers
+  const layers = [
+    { y: 230, h: 60, color: '#4a3010', label: '표토층 (부식층)' },
+    { y: 290, h: 55, color: '#7a5020', label: '심토층 (용탈층)' },
+    { y: 345, h: 55, color: '#aa7840', label: '모질물층' },
+    { y: 400, h: 60, color: '#888888', label: '모암 (암반)' },
+  ];
+
+  layers.forEach(l => {
+    ctx.fillStyle = l.color;
+    ctx.fillRect(0, l.y, W, l.h);
+    // Add texture
+    ctx.save();
+    ctx.globalAlpha = 0.15;
+    for (let i = 0; i < 30; i++) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(Math.random() * W, l.y + Math.random() * l.h, 2, 2);
+    }
+    ctx.restore();
+  });
+
+  // Layer dividers
+  layers.forEach((l, i) => {
+    if (i < layers.length - 1) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, l.y + l.h);
+      ctx.lineTo(W, l.y + l.h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  });
+
+  // Tree (grows with gp)
+  if (gp > 0) drawTree(ctx, 400, 230, gp);
+
+  // Small plants
+  if (gp > 0.3) {
+    drawSmallPlant(ctx, 200, 230, gp);
+    drawSmallPlant(ctx, 580, 230, gp * 0.8);
+    drawSmallPlant(ctx, 650, 230, gp * 0.6);
+  }
+
+  // Worm
+  if (wormT > 0) drawWorm(ctx, wormPos.x, wormPos.y, wormT);
+
+  // Roots
+  if (gp > 0.2) drawRoots(ctx, 400, 260, gp);
+
+  // Sun
+  drawSun(ctx, 50, 50);
+
+  // Info
+  ctx.fillStyle = 'rgba(40,60,40,0.6)';
+  ctx.font = 'bold 12px Nanum Gothic';
+  if (growDone) {
+    ctx.fillText('✅ 토양 단면도 완성! 오른쪽 라벨을 확인하세요.', 20, 25);
+  } else if (gp > 0) {
+    ctx.fillText('🌱 식물과 생물이 자라나고 있습니다...', 20, 25);
+  }
+}
+
+function drawTree(ctx, x, y, t) {
+  const h = t * 130;
+  // Trunk
+  ctx.fillStyle = '#5a3a1a';
+  ctx.fillRect(x - 8, y - h * 0.5, 16, h * 0.5);
+
+  // Canopy (circles)
+  if (t > 0.3) {
+    const cr = t * 55;
+    ctx.fillStyle = '#2a7a3a';
+    ctx.beginPath();
+    ctx.arc(x, y - h * 0.5 - cr * 0.7, cr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#3a9a4a';
+    ctx.beginPath();
+    ctx.arc(x - cr * 0.4, y - h * 0.5 - cr * 0.4, cr * 0.7, 0, Math.PI * 2);
+    ctx.arc(x + cr * 0.4, y - h * 0.5 - cr * 0.5, cr * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawSmallPlant(ctx, x, y, t) {
+  if (t <= 0) return;
+  const h = t * 25;
+  ctx.strokeStyle = '#3a7a2a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x, y - h);
+  ctx.stroke();
+  if (t > 0.5) {
+    ctx.fillStyle = '#4a9a3a';
+    ctx.beginPath();
+    ctx.ellipse(x - 8, y - h * 0.6, 8, 5, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x + 8, y - h * 0.8, 8, 5, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawRoots(ctx, x, y, t) {
+  ctx.strokeStyle = 'rgba(100,60,20,0.5)';
+  ctx.lineWidth = 1.5;
+  const angles = [-0.6, -0.2, 0.2, 0.6, 1.0];
+  angles.forEach(a => {
+    const len = t * 70;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(
+      x + Math.cos(a) * len * 0.4, y + Math.sin(a + 1) * len * 0.3,
+      x + Math.cos(a) * len * 0.7, y + len * 0.7,
+      x + Math.cos(a) * len, y + len
+    );
+    ctx.stroke();
+  });
+}
+
+function drawWorm(ctx, x, y, t) {
+  if (t <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, t * 2);
+  const segments = 8;
+  const ww = 7;
+  for (let i = 0; i < segments; i++) {
+    const px = x + i * 10 + Math.sin(Date.now() / 200 + i * 0.5) * 3;
+    const py = y + Math.sin(i * 0.8) * 4;
+    ctx.fillStyle = i === 0 ? '#c06040' : '#d07050';
+    ctx.beginPath();
+    ctx.ellipse(px, py, ww - i * 0.3, ww * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawSun(ctx, x, y) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 220, 50, 0.9)';
+  ctx.beginPath();
+  ctx.arc(x, y, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 200, 30, 0.6)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a) * 26, y + Math.sin(a) * 26);
+    ctx.lineTo(x + Math.cos(a) * 35, y + Math.sin(a) * 35);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ═══════════════════════════════════════════
+   MODAL / QUIZ SYSTEM
+═══════════════════════════════════════════ */
+const STAGE_DATA = [
+  {
+    title: '1단계 완료: 풍화 작용',
+    subtitle: '바람과 물, 온도 변화의 힘',
+    explain: '암석이 오랜 시간 동안 풍화 작용을 받으면 잘게 부서지고 성분이 변하여 생물이 자랄 수 있는 토양이 됩니다. 지표에 드러난 단단한 암석이 조각이 되고, 이 암석 조각이 계속 풍화 작용을 받으면 더욱 잘게 부서집니다.',
+    quiz: {
+      q: '풍화 작용에 해당하지 않는 것은?',
+      options: ['바람에 의해 암석이 깎임', '온도 변화로 암석에 균열 생성', '화산 폭발로 새로운 암석 형성'],
+      answer: 2,
+      feedback: ['⭕ 맞아요! 바람에 의한 침식은 대표적인 풍화입니다.', '⭕ 맞아요! 온도 변화에 의한 균열도 풍화의 일종입니다.', '⭕ 정답! 화산 폭발은 암석을 부수는 것이 아니라 새로 만드는 작용입니다.']
+    }
+  },
+  {
+    title: '2단계 완료: 시간의 흐름',
+    subtitle: '수천~수만 년의 변화',
+    explain: '암석 조각들은 시간이 흐를수록 더욱 잘게 부서집니다. 수천 년에서 수만 년에 걸쳐 암석은 점점 미세한 입자로 변해가고, 이 과정이 토양 생성의 기초가 됩니다.',
+    quiz: {
+      q: '토양이 만들어지는 데 걸리는 시간으로 가장 적절한 것은?',
+      options: ['수십 년', '수백 년', '수천~수만 년'],
+      answer: 2,
+      feedback: ['✗ 토양은 수십 년 만에 만들어지지 않아요.', '✗ 수백 년도 너무 짧아요. 더 긴 시간이 필요합니다.', '⭕ 정답! 토양 생성에는 매우 긴 시간이 필요합니다.']
+    }
+  },
+  {
+    title: '3단계 완료: 물질 이동',
+    subtitle: '비가 만드는 토양의 층',
+    explain: '물이 스며들면서 물에 녹은 물질과 진흙이 아래로 이동합니다. 이 과정을 통해 서로 다른 성분의 층이 형성됩니다. 윗층에는 부식물이, 아래층에는 점토 광물이 쌓이게 됩니다.',
+    quiz: {
+      q: '비가 내릴 때 토양 속에서 일어나는 현상은?',
+      options: ['물질이 위로 올라간다', '물에 녹은 물질이 아래로 이동한다', '암석이 새로 만들어진다'],
+      answer: 1,
+      feedback: ['✗ 물과 물질은 중력에 의해 아래로 이동합니다.', '⭕ 정답! 물에 녹은 물질과 진흙이 아래로 이동하여 층을 만듭니다.', '✗ 비는 암석을 만들지 않아요.']
+    }
+  },
+  {
+    title: '🎉 토양 완성!',
+    subtitle: '생명이 살아가는 터전',
+    explain: '이와 같이 암석이 오랜 시간 동안 풍화 작용을 받으면 인간을 포함한 생물이 생활할 수 있는 토양이 만들어집니다. 완성된 토양은 ① 생물이 살기에 적합한 층, ② 물에 녹은 물질과 진흙 층, ③ 암석 조각과 모래 층, ④ 암석(모암)의 4개 층으로 이루어져 있습니다.',
+    quiz: {
+      q: '완성된 토양의 가장 아래층은 무엇인가요?',
+      options: ['생물이 살기에 적합한 층', '물에 녹은 물질과 진흙 층', '암석(모암)'],
+      answer: 2,
+      feedback: ['✗ 생물이 사는 층은 가장 위쪽입니다.', '✗ 진흙층은 가운데쯤에 있습니다.', '⭕ 정답! 가장 아래에는 풍화되지 않은 암석(모암)이 있습니다.']
+    }
+  }
+];
+
+function showModal(stageIdx) {
+  const data = STAGE_DATA[stageIdx];
+  quizAnswered = false;
+
+  document.getElementById('modalTitle').textContent = data.title;
+  document.getElementById('modalSubtitle').textContent = data.subtitle;
+  document.getElementById('explainBox').textContent = data.explain;
+  document.getElementById('quizTitle').textContent = `📝 확인 퀴즈: ${data.quiz.q}`;
+
+  const opts = document.getElementById('quizOptions');
+  opts.innerHTML = '';
+  data.quiz.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-opt';
+    btn.textContent = `${['①','②','③'][i]} ${opt}`;
+    btn.onclick = () => answerQuiz(i, data.quiz.answer, data.quiz.feedback, stageIdx);
+    opts.appendChild(btn);
+  });
+
+  document.getElementById('quizFeedback').className = 'quiz-feedback';
+  document.getElementById('quizFeedback').textContent = '';
+  document.getElementById('modalNextBtn').disabled = true;
+  document.getElementById('modalNextBtn').textContent = stageIdx < 3 ? '다음 단계 →' : '🎓 학습 완료!';
+
+  document.getElementById('modalOverlay').classList.add('open');
+  nextStageCallback = () => advanceStage(stageIdx + 1);
+}
+
+function answerQuiz(chosen, correct, feedbacks, stageIdx) {
+  if (quizAnswered) return;
+  quizAnswered = true;
+
+  const opts = document.querySelectorAll('.quiz-opt');
+  opts.forEach((o, i) => {
+    o.style.pointerEvents = 'none';
+    if (i === correct) o.classList.add('correct');
+    else if (i === chosen) o.classList.add('wrong');
+  });
+
+  const fb = document.getElementById('quizFeedback');
+  fb.textContent = feedbacks[chosen];
+  fb.className = `quiz-feedback show ${chosen === correct ? 'ok' : 'bad'}`;
+
+  document.getElementById('modalNextBtn').disabled = false;
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  if (nextStageCallback) {
+    nextStageCallback();
+    nextStageCallback = null;
+  }
+}
+
+function advanceStage(toStage) {
+  if (toStage > 4) return; // done
+
+  // Mark previous done
+  const prev = toStage - 1;
+  updateProgress(prev, toStage);
+
+  // Hide all stages
+  document.querySelectorAll('.stage').forEach(s => s.classList.remove('active'));
+
+  if (toStage <= 3) {
+    currentStage = toStage;
+    document.getElementById(`stage${toStage}`).classList.add('active');
+    // Init that stage
+    [initStage0, initStage1, initStage2, initStage3][toStage]?.();
+    // Scroll to top
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+function updateProgress(done, active) {
+  for (let i = 0; i < 4; i++) {
+    const el = document.getElementById(`sd${i}`);
+    el.classList.remove('active', 'done');
+    if (i < active) el.classList.add('done');
+    else if (i === active) el.classList.add('active');
+  }
+  for (let i = 0; i < 3; i++) {
+    const el = document.getElementById(`sc${i}`);
+    el.classList.toggle('done', i < active);
+  }
+}
+
+function showFinalQuiz() {
+  showModal(3);
+}
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+window.addEventListener('load', () => {
+  initStage0();
+});
+
+// Make canvases respond to resize
+function resizeCanvases() {
+  // Canvases are CSS-responsive; no action needed
+}
+window.addEventListener('resize', resizeCanvases);
+</script>
+</body>
+</html>
